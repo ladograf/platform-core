@@ -1,0 +1,8 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "skills": [
+    "./skills/free",
+    "./skills/pro",
+    "./skills/custom"
+  ]
+}

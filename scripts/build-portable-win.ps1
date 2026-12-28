@@ -180,8 +180,11 @@ try {
     foreach ($line in @(Get-Content -LiteralPath $pthFile.FullName)) {
         if ($line -match '^\s*import\s+site\s*$') { continue }
         if ($line -match '^\s*Lib[\\/]site-packages\s*$') { continue }
+        if ($line -match '^\s*\.\.[\\/]\.\.\s*$') { continue }
         [void]$pthLines.Add($line)
     }
+    # Корень проекта нужен для запуска "python -m core.app" из встроенного runtime.
+    [void]$pthLines.Add('..\..')
     [void]$pthLines.Add('Lib\site-packages')
     [void]$pthLines.Add('import site')
     Set-Content -LiteralPath $pthFile.FullName -Value $pthLines.ToArray() -Encoding Ascii

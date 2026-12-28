@@ -1,37 +1,42 @@
 # platform-core
 
-Чистый стартовый каркас коммерческого продукта для автоматизации делопроизводства и работы с документами под Windows. Ядро развивается по модели **Open Core** на базе открытого проекта **OpenCode** (лицензия MIT), работает на CPU и не требует ручной установки Python или GPU: документы обрабатываются локально, а языковые модели подключаются по выбору через российские облачные шлюзы.
+Каркас коммерческого продукта для автоматизации делопроизводства и работы с документами под Windows. Ядро развивается по модели **Open Core** на базе открытого проекта **OpenCode** (лицензия MIT), работает на CPU и не требует ручной установки Python или GPU: документы обрабатываются локально, а языковые модели подключаются по выбору через российские облачные API.
 
-> Статус: начальный каркас. Реализованы портативная сборка окружения, локальный санитайзер ПДн, offline-first синхронизация навыков, шаблон конфигурации провайдеров, точки входа и первый демонстрационный навык. Прикладной UI и агентский слой подключаются на следующих этапах.
+> Статус: рабочий каркас с портативным Python, локальным санитайзером ПДн, offline-first синхронизацией навыков, единым LLM-клиентом (Beget, ProxyAPI, VseGPT, YandexGPT, GigaChat, mock), сквозным PII-безопасным пайплайном, аудитом и интеграцией с OpenCode.
 
 ## Архитектура
 
 ```text
-launcher/start.bat  launcher/update-skills.bat
-              │  запуск только через runtime\python\python.exe
-              ▼
+launcher/*.bat   OpenCode (opencode.json + AGENTS.md)
+        │                     │
+        └──────────┬──────────┘
+                   ▼  только runtime\python\python.exe
 runtime/python/  — изолированный embeddable Python + pip + базовые библиотеки
-              │
-              ▼
+                   │
+                   ▼
 core/  — открытое ядро продукта (Open Core, MIT)
- ├─ app.py                   проверка готовности каркаса
- ├─ sanitizer/pii_masker.py  локальное обратимое обезличивание ПДн
- └─ skills_manager/sync.py   offline-first синхронизация навыков
-              │                         │
-              ▼                         ▼
-skills/free | skills/pro | skills/custom   LLM-шлюзы (по выбору пользователя)
+ ├─ app.py                       проверка окружения + CLI demo-run
+ ├─ llm/client.py                OpenAI-compatible / YandexGPT REST / GigaChat REST / mock
+ ├─ sanitizer/pii_masker.py      локальное обратимое обезличивание ПДн
+ ├─ pipeline/secure_runner.py    навык → маскирование → LLM → восстановление → аудит
+ └─ skills_manager/sync.py       offline-first синхронизация навыков
+                   │
+         ┌─────────┴──────────┐
+         ▼                    ▼
+skills/free | pro | custom   workspace/audit.log (без ПДн и текста документов)
 ```
 
 ### 1. Open Core ядро
 
-- **Открытая часть** (`core/`, лицензия MIT) — базовые продуктовые модули: локальная обработка документов, санитайзер ПДн, менеджер навыков, диагностика окружения и интеграционный слой с OpenCode.
+- **Открытая часть** (`core/`, лицензия MIT) — базовые продуктовые модули: локальная обработка документов, санитайзер ПДн, LLM-клиент, безопасный пайплайн, менеджер навыков, диагностика окружения и интеграционный слой с OpenCode.
 - **OpenCode (MIT)** используется как открытая агентская и инструментальная основа. Продуктовая надстройка не скрывает открытое ядро и сохраняет уведомления об авторских правах и текст лицензии OpenCode при распространении сборки.
 - **Коммерческая ценность** — платные и корпоративные навыки (`skills-pro`, `org-custom`), отраслевые шаблоны, поддержка и интеграции. Они подключаются модульно и не попадают в публичный репозиторий.
 - **Требования к рабочему месту**: Windows 10/11 x64, CPU. Ручная установка Python не нужна; GPU не требуется, так как тяжёлые модели не запускаются локально.
 
 ### 2. Встроенный портативный Python
 
-- `scripts/build-portable-win.ps1` скачивает официальный Windows embeddable Python (по умолчанию 3.14.11, архитектура `amd64`), распаковывает его в `runtime/python/`, включает `Lib\site-packages` и `site`, устанавливает `pip` и базовые библиотеки: `python-docx`, `openpyxl`, `pypdf`, `python-pptx`, `requests`, `pydantic`.
+- `scripts/build-portable-win.ps1` скачивает официальный Windows embeddable Python (по умолчанию 3.14.11, архитектура `amd64`), распаковывает его в `runtime/python/`, настраивает `._pth` (site-packages, `site` и корень проекта `..\..`), устанавливает `pip` и базовые библиотеки: `python-docx`, `openpyxl`, `pypdf`, `python-pptx`, `requests`, `pydantic`.
+- Корень проекта в `._pth` позволяет запускать модули из встроенного runtime: `.\runtime\python\python.exe -m core.app demo-run ...`.
 - Окружение изолировано от системного Python и не использует пользовательский `site-packages`.
 - `launcher/start.bat` и `launcher/update-skills.bat` вызывают скрипты **строго через** `runtime\python\python.exe`. Если окружения ещё нет, launcher автоматически запускает сборку.
 - `runtime/` и `runtime/python/` исключены из Git.
@@ -50,25 +55,52 @@ skills/free | skills/pro | skills/custom   LLM-шлюзы (по выбору п�
 - **Публичные навыки** загружаются без токена из `DimaNikolaevi4/platform-core` по умолчанию (переопределяется через `.env`).
 - **Приватные навыки** загружаются по индивидуальному токену `PLATFORM_SKILLS_TOKEN` из `.env`; токен передаётся только приватному источнику по HTTPS. Без настроенного приватного репозитория или токена приватный шаг пропускается.
 - **Устойчивость**: архив распаковывается с защитой от path traversal; каждый каталог заменяется атомарно. При недоступности сети скрипт завершается успешно и оставляет текущий локальный набор нетронутым.
+- **Приоритет при совпадении имён** в пайплайне и OpenCode: `skills/custom` → `skills/pro` → `skills/free`.
 
 Первый бесплатный навык — `skills/free/docx-template-checker/SKILL.md`: проверка оформления `.docx` по базовым требованиям ГОСТ Р 7.0.97-2025 (поля, шрифт, интервалы, отступы, выравнивание, нумерация).
 
-### 4. Российские LLM-шлюзы
+### 4. Единый слой российских LLM API
 
-Шаблон `config/providers.example.json` содержит пять провайдеров без реальных ключей. Ключи задаются только через переменные окружения (`.env`) или игнорируемый `config/secrets.json`.
+`core/llm/client.py` реализован только на стандартной библиотеке Python (без тяжёлых SDK). Конфигурация берётся из `config/providers.json`, а если его нет — из `config/providers.example.json`.
 
-| Провайдер | Протокол в шаблоне | Базовый URL | Переменные окружения |
+| Провайдер | Протокол | Адрес | Секреты и параметры |
 |---|---|---|---|
-| **GigaChat** | `gigachat_oauth`: получение access token по ключу авторизации, затем OpenAI-совместимый Chat Completions | `https://api.giga.chat/v1` | `GIGACHAT_AUTH_KEY`, `GIGACHAT_SCOPE` |
-| **YandexGPT** (Yandex AI Studio) | `openai_compatible` | `https://ai.api.cloud.yandex.net/v1` | `YANDEXGPT_API_KEY`, `YANDEXGPT_FOLDER_ID` |
 | **Beget ИИ-Шлюз** | `openai_compatible` | `https://api-llm.beget.com/v1` | `BEGET_API_KEY` |
 | **ProxyAPI** | `openai_compatible` | `https://api.proxyapi.ru/v1` | `PROXYAPI_API_KEY` |
 | **VseGPT** | `openai_compatible` | `https://api.vsegpt.ru/v1` | `VSEGPT_API_KEY` |
+| **YandexGPT** | `yandexgpt_rest` — прямой REST | `https://llm.api.cloud.yandex.net/foundationModels/v1/completion` | `YANDEXGPT_FOLDER_ID`, `YANDEX_IAM_TOKEN` или `YANDEXGPT_API_KEY` |
+| **GigaChat** | `gigachat_rest` — OAuth + REST | `https://api.giga.chat/v1`, OAuth: `https://ngw.devices.sberbank.ru:9443/api/v2/oauth` | `GIGACHAT_AUTH_KEY`, `GIGACHAT_SCOPE`, `GIGACHAT_CA_BUNDLE` |
+| **mock** | локальный | без сети | не требует ключей и конфигурации |
 
-- Для GigaChat в шаблоне указан OAuth-адрес `https://ngw.devices.sberbank.ru:9443/api/v2/oauth` и scope по умолчанию `GIGACHAT_API_PERS`.
-- Для YandexGPT идентификатор каталога подставляется в заголовок `x-folder-id` через `${YANDEXGPT_FOLDER_ID}`; адаптер должен раскрывать такие подстановки из окружения.
-- Идентификаторы моделей в шаблоне — примеры. Проверяйте актуальные названия и условия доступа в кабинете провайдера.
-- `config/providers.example.json` — только шаблон. Рабочая копия `config/providers.json` создаётся пользователем; секреты в неё записывать не нужно.
+Особенности клиента:
+
+- **OpenAI-compatible**: настраиваемые `base_url`, `api_key_env` (или явное поле `api_key` в локальном `providers.json`), `default_model`, `extra_headers` с подстановкой `${ENV_VAR}`. Запрос идёт на `{base_url}/chat/completions`.
+- **YandexGPT**: прямой REST-запрос с `modelUri = gpt://<folder_id>/<model>`, `x-folder-id` и `Authorization: Bearer <токен>`. Режим `auth.mode`:
+  - `auto` — использовать IAM-токен, если он задан, иначе API-ключ;
+  - `iam_token` — только `YANDEX_IAM_TOKEN`;
+  - `api_key` — только `YANDEXGPT_API_KEY`.
+- **GigaChat**: получает `access_token` по Authorization Key (заголовки `Authorization`, `RqUID`, тело `scope=...`), кэширует токен в памяти до истечения срока (с запасом) и переиспользует его между запросами. При HTTP 401 токен сбрасывается и запрашивается один раз заново. Схема (`auth_scheme`, по умолчанию `Basic`) настраивается; ключ с готовым префиксом `Basic ...` или `Bearer ...` передаётся как есть.
+- **TLS-сертификаты Минцифры для GigaChat**: блок `tls` в конфиге провайдера:
+  - `verify: true` — проверять TLS (по умолчанию, системные корни);
+  - `ca_bundle_env: "GIGACHAT_CA_BUNDLE"` или `ca_bundle: "C:\\certs\\minsifry-ca.pem"` — использовать PEM-файл с корневыми сертификатами Минцифры (при необходимости вместе с системными) для OAuth и API-запросов;
+  - `verify: false` — отключить проверку сертификата (только для отладки или доверенного контура, снижает безопасность).
+- **mock**: возвращает детерминированный ответ с полученным обезличенным контекстом, не обращается к сети и не требует ключей. Используется для тестов и `demo-run`.
+- Ключи не выводятся в сообщениях об ошибках. Источники секретов: переменные окружения процесса → `.env` → `config/secrets.json` → явное поле в локальном `config/providers.json`.
+
+Пример использования:
+
+```python
+from core.llm.client import LLMClient
+
+client = LLMClient(provider="beget")  # или "yandexgpt", "gigachat", "proxyapi", "vsegpt", "mock"
+response = client.complete([
+    {"role": "system", "content": "Ты помощник делопроизводителя."},
+    {"role": "user", "content": "Проверь обезличенный текст."},
+])
+print(response.text)
+```
+
+Идентификаторы моделей в `config/providers.example.json` — примеры. Проверяйте актуальные названия и условия доступа в кабинете провайдера. Секреты в `config/providers.json` записывать не рекомендуется.
 
 ### 5. Встроенный локальный санитайзер ПДн
 
@@ -95,21 +127,69 @@ final_text = result.restore(answer_from_llm)  # или masker.restore(answer, re
 
 Санитайзер — базовый эвристический слой, а не сертифицированная DLP-система. Он не гарантирует обнаружение всех ПДн в свободной форме, таблицах и сканах; для чувствительных документов используйте локальную обработку, инструкции организации и дополнительный контроль.
 
+### 6. Сквозной PII-безопасный пайплайн
+
+`core/pipeline/secure_runner.py` выполняет задачу по циклу:
+
+1. Загружает инструкции выбранного навыка из `skills/custom`, `skills/pro` или `skills/free` (`load_skill`).
+2. Извлекает текст `.docx` (абзацы, таблицы, колонтитулы) и объединяет с задачей пользователя.
+3. Локально маскирует весь контекст через `PiiMasker`; карта замен остаётся только в памяти сессии и не возвращается из функции.
+4. Отправляет в `LLMClient` строго обезличенный контекст вместе с инструкциями навыка и служебным требованием не изменять маркеры.
+5. Локально восстанавливает исходные значения в ответе модели.
+6. Пишет в `workspace/audit.log` JSON-строку только с полями `timestamp`, `skill`, `provider`, `masked_entities`, `status`.
+
+```python
+from core.pipeline.secure_runner import run_secure_task
+
+result = run_secure_task(
+    skill="docx-template-checker",
+    user_text="Проверь оформление документа.",
+    document_path="workspace/incoming/prikaz.docx",
+    provider="beget",  # или "mock" для локального теста
+)
+# result.masked_context / result.masked_response — без ПДн;
+# result.restored_response — итог с восстановленными ПДн (хранить локально).
+```
+
+Пример строки аудита (без ПДн и текста документа):
+
+```json
+{"timestamp": "2026-12-28T17:38:44Z", "skill": "docx-template-checker", "provider": "mock", "masked_entities": 9, "status": "ok"}
+```
+
+- `masked_entities` — количество уникальных замаскированных сущностей (маркеров) в контексте.
+- `status` — `"ok"` или `"error"`; при ошибке LLM в журнал также не попадают текст исключения и данные документа.
+- Каталог `workspace/` полностью игнорируется Git, включая `audit.log` и результаты демо-прогона.
+
+### 7. Интеграция с OpenCode
+
+- В корне репозитория создан `opencode.json` (схема OpenCode V2), который подключает каталоги навыков `./skills/free`, `./skills/pro`, `./skills/custom`. Агент автоматически видит и может загружать `docx-template-checker` и остальные навыки.
+- `AGENTS.md` в корне автоматически загружается OpenCode и требует запускать Python-скрипты только через `.\runtime\python\python.exe`, использовать `core.pipeline.secure_runner.run_secure_task` для документов с ПДн и не коммитить секреты и `workspace/`.
+- `launcher/start.bat` и `launcher/update-skills.bat` остаются точками входа для пользователя Windows.
+
 ## Структура репозитория
 
 ```text
 platform-core/
 ├─ .gitignore
+├─ AGENTS.md
 ├─ LICENSE
 ├─ README.md
+├─ opencode.json
 ├─ config/
 │  └─ providers.example.json
 ├─ core/
 │  ├─ __init__.py
 │  ├─ app.py
+│  ├─ llm/
+│  │  ├─ __init__.py
+│  │  └─ client.py
 │  ├─ sanitizer/
 │  │  ├─ __init__.py
 │  │  └─ pii_masker.py
+│  ├─ pipeline/
+│  │  ├─ __init__.py
+│  │  └─ secure_runner.py
 │  └─ skills_manager/
 │     ├─ __init__.py
 │     └─ sync.py
@@ -118,17 +198,19 @@ platform-core/
 │  └─ update-skills.bat
 ├─ scripts/
 │  └─ build-portable-win.ps1
-└─ skills/
-   ├─ free/
-   │  └─ docx-template-checker/
-   │     └─ SKILL.md
-   ├─ pro/
-   │  └─ .gitkeep
-   └─ custom/
-      └─ .gitkeep
+├─ skills/
+│  ├─ free/
+│  │  └─ docx-template-checker/
+│  │     └─ SKILL.md
+│  ├─ pro/
+│  │  └─ .gitkeep
+│  └─ custom/
+│     └─ .gitkeep
+└─ tests/
+   └─ test_llm_pipeline.py
 ```
 
-Локально после сборки и настройки появляются игнорируемые Git каталоги и файлы: `runtime/python/`, `.env`, `config/secrets.json`, `workspace/`, содержимое `skills/pro/` и `skills/custom/`.
+Локально после сборки, настройки и прогонов появляются игнорируемые Git файлы и каталоги: `runtime/python/`, `.env`, `config/providers.json`, `config/secrets.json`, `workspace/`, содержимое `skills/pro/` и `skills/custom/`.
 
 ## Быстрый старт
 
@@ -148,15 +230,25 @@ platform-core/
    launcher\start.bat
    ```
 
-3. **Создать рабочую конфигурацию:**
+   Или напрямую: `.\runtime\python\python.exe -m core.app`.
+
+3. **Выполнить демонстрационный сквозной прогон (mock, без сети и ключей):**
+
+   ```powershell
+   .\runtime\python\python.exe -m core.app demo-run --skill docx-template-checker --provider mock
+   ```
+
+   Команда создаёт `workspace/demo-run/demo-input.docx`, маскирует ПДн, получает mock-ответ, локально восстанавливает данные, сохраняет `workspace/demo-run/restored-response.txt` и добавляет запись в `workspace/audit.log`. В консоль выводятся только метаданные, без ПДн.
+
+4. **Создать рабочую конфигурацию провайдеров:**
 
    ```bat
    copy config\providers.example.json config\providers.json
    ```
 
-   Создайте в корне `.env` (не коммитится) с нужными ключами и настройками синхронизации. Для запуска только локальных проверок документов ключи не обязательны.
+   Создайте в корне `.env` (не коммитится) с нужными ключами и настройками синхронизации. Для запуска только локальных проверок и `mock` ключи не обязательны.
 
-4. **Обновить навыки** (явный выход в сеть):
+5. **Обновить навыки** (явный выход в сеть):
 
    ```bat
    launcher\update-skills.bat
@@ -182,22 +274,44 @@ PLATFORM_SKILLS_PRIVATE_REF=main
 # Индивидуальный токен только для приватного репозитория
 PLATFORM_SKILLS_TOKEN=
 
-# --- Ключи LLM-провайдеров (примеры имён из providers.example.json) ---
+# --- OpenAI-compatible шлюзы ---
 BEGET_API_KEY=
 PROXYAPI_API_KEY=
 VSEGPT_API_KEY=
+
+# --- YandexGPT (прямой REST) ---
+YANDEXGPT_FOLDER_ID=
+YANDEXGPT_API_KEY=
+# IAM-токен имеет приоритет над API-ключом при auth.mode=auto
+YANDEX_IAM_TOKEN=
+
+# --- GigaChat (OAuth + REST) ---
 GIGACHAT_AUTH_KEY=
 GIGACHAT_SCOPE=GIGACHAT_API_PERS
-YANDEXGPT_API_KEY=
-YANDEXGPT_FOLDER_ID=
+# Путь к PEM-файлу с корневыми сертификатами Минцифры (необязательно)
+GIGACHAT_CA_BUNDLE=
 ```
 
-- Переменные окружения процесса имеют приоритет над значениями из `.env`.
+- Переменные окружения процесса имеют приоритет над значениями из `.env`; `config/secrets.json` (JSON-объект `{"ENV_NAME": "value"}`) используется как локальный fallback и игнорируется Git.
 - Если публичный репозиторий ещё не опубликован или расположен в другом месте, укажите собственный `owner/repo` либо URL архива.
 - Для приватного архива с шаблоном URL можно использовать `{ref}`, например `https://git.example.ru/skills/archive/{ref}.tar.gz`.
 
+## Проверка
+
+```powershell
+# Модульные тесты LLM-клиента и безопасного пайплайна (локальные HTTP-заглушки, без интернета)
+.\runtime\python\python.exe -m unittest discover -s tests -v
+
+# Демонстрационный прогон
+.\runtime\python\python.exe -m core.app demo-run --skill docx-template-checker --provider mock
+
+# Проверка, что в audit.log нет ПДн и текста документа
+Get-Content .\workspace\audit.log
+```
+
 ## Безопасность и лицензирование
 
-- В репозиторий не попадают секреты (`.env`, `config/secrets.json`), пользовательские документы (`workspace/`), портативное окружение (`runtime/`) и локальные платные/корпоративные навыки (`skills/pro/*`, `skills/custom/*`).
+- В репозиторий не попадают секреты (`.env`, `config/secrets.json`, локальный `config/providers.json` с ключами), пользовательские документы (`workspace/`), портативное окружение (`runtime/`) и локальные платные/корпоративные навыки (`skills/pro/*`, `skills/custom/*`).
 - Токен синхронизации не печатается в логах и не отправляется по незащищённому HTTP (кроме локального `localhost` для отладки).
+- В облачные LLM уходит только обезличенный контекст; карта замен не сохраняется на диск и не записывается в `audit.log`.
 - Лицензия ядра — MIT, copyright © 2026 Independent Developer (см. `LICENSE`). При распространении сборок, включающих OpenCode или иные MIT-компоненты, сохраняйте их тексты лицензий и уведомления об авторских правах.
