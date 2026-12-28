@@ -1,0 +1,62 @@
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
+$RECYCLE.BIN/
+*.lnk
+*.stackdump
+
+# Портативное окружение Python (создаётся scripts/build-portable-win.ps1)
+runtime/python/
+runtime/python.staging-*/
+
+# Кэш Python, виртуальные окружения и артефакты сборки
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# Локальные секреты и переменные окружения
+.env
+.env.*
+!.env.example
+config/secrets.json
+config/secrets.*.json
+*.pem
+*.key
+
+# Пользовательские документы, логи и временные файлы
+workspace/
+logs/
+tmp/
+temp/
+*.log
+
+# Локальные платные и корпоративные навыки
+skills/pro/*
+!skills/pro/.gitkeep
+skills/custom/*
+!skills/custom/.gitkeep
+
+# Служебные каталоги синхронизации навыков
+skills/.staging/
+skills/.backup/
+
+# Редакторы и ОС
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store

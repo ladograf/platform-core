@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "description": "Шаблон подключения LLM-провайдеров для platform-core. Реальные ключи храните только в .env или config/secrets.json.",
+  "default_provider": "beget",
+  "request_timeout_seconds": 120,
+  "privacy": {
+    "sanitize_pii_before_cloud": true,
+    "restore_placeholders_in_response": true
+  },
+  "providers": {
+    "beget": {
+      "display_name": "Beget ИИ-Шлюз",
+      "protocol": "openai_compatible",
+      "base_url": "https://api-llm.beget.com/v1",
+      "api_key_env": "BEGET_API_KEY",
+      "default_model": "deepseek-v4-flash",
+      "models": [
+        "deepseek-v4-flash"
+      ],
+      "extra_headers": {}
+    },
+    "proxyapi": {
+      "display_name": "ProxyAPI",
+      "protocol": "openai_compatible",
+      "base_url": "https://api.proxyapi.ru/v1",
+      "api_key_env": "PROXYAPI_API_KEY",
+      "default_model": "openai/gpt-4o-mini",
+      "models": [
+        "openai/gpt-4o-mini"
+      ],
+      "extra_headers": {}
+    },
+    "vsegpt": {
+      "display_name": "VseGPT",
+      "protocol": "openai_compatible",
+      "base_url": "https://api.vsegpt.ru/v1",
+      "api_key_env": "VSEGPT_API_KEY",
+      "default_model": "openai/gpt-4o-mini",
+      "models": [
+        "openai/gpt-4o-mini"
+      ],
+      "extra_headers": {}
+    },
+    "gigachat": {
+      "display_name": "GigaChat",
+      "protocol": "gigachat_oauth",
+      "base_url": "https://api.giga.chat/v1",
+      "auth": {
+        "type": "oauth2",
+        "token_url": "https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
+        "authorization_key_env": "GIGACHAT_AUTH_KEY",
+        "scope_env": "GIGACHAT_SCOPE",
+        "default_scope": "GIGACHAT_API_PERS"
+      },
+      "default_model": "GigaChat",
+      "models": [
+        "GigaChat",
+        "GigaChat-Pro",
+        "GigaChat-Max"
+      ],
+      "extra_headers": {}
+    },
+    "yandexgpt": {
+      "display_name": "YandexGPT (Yandex AI Studio)",
+      "protocol": "openai_compatible",
+      "base_url": "https://ai.api.cloud.yandex.net/v1",
+      "api_key_env": "YANDEXGPT_API_KEY",
+      "folder_id_env": "YANDEXGPT_FOLDER_ID",
+      "default_model": "yandexgpt/latest",
+      "models": [
+        "yandexgpt/latest",
+        "yandexgpt-lite/latest"
+      ],
+      "extra_headers": {
+        "x-folder-id": "${YANDEXGPT_FOLDER_ID}"
+      }
+    }
+  }
+}
