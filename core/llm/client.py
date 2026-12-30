@@ -3,8 +3,10 @@
 
 Поддерживаются три протокола без тяжёлых SDK (только стандартная библиотека):
 
-* ``openai_compatible`` — Beget ИИ-Шлюз, ProxyAPI, VseGPT и другие
-  OpenAI-совместимые шлюзы (``POST {base_url}/chat/completions``);
+* ``openai_compatible`` — Beget ИИ-Шлюз, ProxyAPI, VseGPT, GPTunneL,
+  Cloud.ru Foundation Models и другие OpenAI-совместимые шлюзы
+  (``POST {base_url}/chat/completions``; путь и схема авторизации настраиваются
+  через ``chat_completions_path`` и ``auth_scheme``);
 * ``yandexgpt_rest`` — прямой REST API YandexGPT
   (``POST .../foundationModels/v1/completion``) с передачей ``folder_id`` и
   IAM-токена или API-ключа;
@@ -648,9 +650,23 @@ class LLMClient:
         timeout = self._resolve_timeout(provider_cfg)
         extra_headers = self._expand_headers(provider_cfg.get("extra_headers"), provider)
 
-        url = _join_endpoint(base_url, "chat/completions")
+        # Провайдер может использовать нестандартный путь (например, GPTunneL:
+        # base_url https://gptunnel.ru + путь /v1/chat/completions) и свою схему
+        # авторизации ("raw" — ключ без префикса Bearer).
+        chat_path = str(
+            provider_cfg.get("chat_completions_path") or "chat/completions"
+        ).strip()
+        if chat_path.lower().startswith(("http://", "https://")):
+            url = chat_path
+        else:
+            url = _join_endpoint(base_url, chat_path.lstrip("/"))
+
+        auth_scheme = str(provider_cfg.get("auth_scheme") or "Bearer").strip()
         headers = self._base_headers(extra_headers)
-        headers["Authorization"] = f"Bearer {api_key}"
+        if auth_scheme.lower() in {"raw", "none", "api_key", "apikey"}:
+            headers["Authorization"] = api_key
+        else:
+            headers["Authorization"] = f"{auth_scheme} {api_key}"
 
         payload = {
             "model": model_name,

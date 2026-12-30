@@ -222,6 +222,51 @@ class LLMClientTests(unittest.TestCase):
             self.assertEqual(requests[1]["headers"]["authorization"], "Bearer literal-key-value")
             self.assertEqual(requests[1]["body"]["model"], "literal-model")
 
+    def test_openai_compatible_custom_path_and_raw_auth(self) -> None:
+        with LocalHTTPServer() as server, tempfile.TemporaryDirectory() as tmp_raw:
+            tmp = Path(tmp_raw)
+            server.add(
+                "/gptunnel/v1/chat/completions",
+                {"choices": [{"message": {"role": "assistant", "content": "Ответ GPTunneL"}}]},
+            )
+            config_path = _write_config(tmp, server)
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["providers"]["gptunnel_like"] = {
+                "protocol": "openai_compatible",
+                "base_url": server.url("/gptunnel"),
+                "chat_completions_path": "/v1/chat/completions",
+                "auth_scheme": "raw",
+                "api_key_env": "TEST_GPTUNNEL_KEY",
+                "default_model": "gpt-6-luna",
+            }
+            config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+            client = _client(tmp, config_path, env={"TEST_GPTUNNEL_KEY": "gptunnel-secret"})
+            response = client.complete(
+                [{"role": "user", "content": "Привет"}], provider="gptunnel_like"
+            )
+            self.assertEqual(response.text, "Ответ GPTunneL")
+            self.assertEqual(response.model, "gpt-6-luna")
+            request = server.requests_to("/gptunnel/v1/chat/completions")[0]
+            self.assertEqual(request["headers"]["authorization"], "gptunnel-secret")
+            self.assertEqual(request["body"]["model"], "gpt-6-luna")
+
+    def test_example_providers_config_contains_ladograf_providers(self) -> None:
+        config_path = (
+            Path(__file__).resolve().parents[1] / "config" / "providers.example.json"
+        )
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        providers = config["providers"]
+        gptunnel = providers["gptunnel"]
+        self.assertEqual(gptunnel["base_url"], "https://gptunnel.ru")
+        self.assertEqual(gptunnel["api_key_env"], "GPTUNNEL_API_KEY")
+        self.assertTrue(gptunnel["capabilities"]["streaming"])
+        self.assertTrue(gptunnel["capabilities"]["tool_calling"])
+        cloudru = providers["cloudru"]
+        self.assertEqual(cloudru["base_url"], "https://foundation-models.api.cloud.ru/v1")
+        self.assertEqual(cloudru["protocol"], "openai_compatible")
+        for name in ("beget", "proxyapi", "vsegpt", "gptunnel", "cloudru", "gigachat", "yandexgpt"):
+            self.assertTrue(providers[name]["onboarding_url"].startswith("https://"), name)
+
     def test_openai_compatible_gateway(self) -> None:
         with LocalHTTPServer() as server, tempfile.TemporaryDirectory() as tmp_raw:
             tmp = Path(tmp_raw)

@@ -18,6 +18,7 @@
       "protocol": "openai_compatible",
       "base_url": "https://api-llm.beget.com/v1",
       "api_key_env": "BEGET_API_KEY",
+      "onboarding_url": "https://beget.com/ru/cloud/ai-gateway",
       "default_model": "deepseek-v4-flash",
       "models": [
         "deepseek-v4-flash"
@@ -29,6 +30,7 @@
       "protocol": "openai_compatible",
       "base_url": "https://api.proxyapi.ru/v1",
       "api_key_env": "PROXYAPI_API_KEY",
+      "onboarding_url": "https://console.proxyapi.ru",
       "default_model": "openai/gpt-4o-mini",
       "models": [
         "openai/gpt-4o-mini"
@@ -40,9 +42,41 @@
       "protocol": "openai_compatible",
       "base_url": "https://api.vsegpt.ru/v1",
       "api_key_env": "VSEGPT_API_KEY",
+      "onboarding_url": "https://vsegpt.ru/Reg",
       "default_model": "openai/gpt-4o-mini",
       "models": [
         "openai/gpt-4o-mini"
+      ],
+      "extra_headers": {}
+    },
+    "gptunnel": {
+      "display_name": "GPTunneL",
+      "protocol": "openai_compatible",
+      "base_url": "https://gptunnel.ru",
+      "chat_completions_path": "/v1/chat/completions",
+      "auth_scheme": "raw",
+      "api_key_env": "GPTUNNEL_API_KEY",
+      "onboarding_url": "https://gptunnel.ru/",
+      "default_model": "gpt-6-luna",
+      "models": [
+        "gpt-6-luna"
+      ],
+      "capabilities": {
+        "streaming": true,
+        "tool_calling": true
+      },
+      "extra_headers": {}
+    },
+    "cloudru": {
+      "display_name": "Cloud.ru Foundation Models",
+      "protocol": "openai_compatible",
+      "base_url": "https://foundation-models.api.cloud.ru/v1",
+      "api_key_env": "CLOUDRU_API_KEY",
+      "onboarding_url": "https://console.cloud.ru",
+      "default_model": "ai-sage/GigaChat3-10B-A1.8B",
+      "models": [
+        "ai-sage/GigaChat3-10B-A1.8B",
+        "GigaChat/GigaChat-3-Pro"
       ],
       "extra_headers": {}
     },
@@ -65,6 +99,7 @@
         "ca_bundle": null,
         "ca_bundle_env": "GIGACHAT_CA_BUNDLE"
       },
+      "onboarding_url": "https://developers.sber.ru/studio/workspaces/my-space/get/gigachat-api",
       "default_model": "GigaChat",
       "models": [
         "GigaChat",
@@ -83,6 +118,7 @@
         "iam_token_env": "YANDEX_IAM_TOKEN",
         "api_key_env": "YANDEXGPT_API_KEY"
       },
+      "onboarding_url": "https://aistudio.yandex.ru/",
       "default_model": "yandexgpt/latest",
       "models": [
         "yandexgpt/latest",
