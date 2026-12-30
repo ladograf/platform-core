@@ -35,7 +35,7 @@
 - **Единый ИИ-центр для документов и файлов.** Обработка документов Word через безопасный пайплайн, библиотеки для Excel, PDF и презентаций, извлечение текста из `.docx` (абзацы, таблицы, колонтитулы), локальные файлы и рабочие материалы в одном пространстве.
 - **Встроенный портативный Python.** Изолированное окружение Windows embeddable Python с `pip` и базовыми библиотеками (`python-docx`, `openpyxl`, `pypdf`, `python-pptx`, `requests`, `pydantic`). Не требует установки Python в систему и не использует GPU.
 - **Локальное обезличивание ПДн.** Санитайзер находит и заменяет ФИО, телефоны, email, ИНН, СНИЛС и паспортные данные на маркеры до вызова LLM, а после ответа восстанавливает исходные значения локально. Это практическая основа для бережной работы с персональными данными в контуре **152-ФЗ**.
-- **Свободный выбор российских LLM-провайдеров.** GigaChat, YandexGPT, Beget ИИ-Шлюз, ProxyAPI, VseGPT, GPTunneL, Cloud.ru Foundation Models и локальный `mock`. Без навязывания одного поставщика и без обязательной подписки на платформу.
+- **Свободный выбор ИИ-провайдера.** Подключение к ведущим российским облачным моделям и единым API-шлюзам со своим ключом — без привязки к одному поставщику и без обязательной подписки.
 - **Модульные навыки.** Бесплатные публичные (`skills-free`), расширенные профессиональные (`skills-pro`) и корпоративные (`org-custom`) навыки в формате `SKILL.md` с offline-first обновлением.
 - **Интеграция с OpenCode.** Агент автоматически видит навыки проекта, подключает `opencode.json` и `AGENTS.md` и запускает Python только через встроенный `runtime\python\python.exe`.
 - **Аудит без ПДн.** Журнал `workspace/audit.log` фиксирует только время, навык, провайдера, количество замаскированных сущностей и статус — без текста документов и персональных данных.
@@ -53,7 +53,7 @@
 - Готовая Windows-сборка с портативным Python и лаунчерами без ручной настройки окружения.
 - Работа с документами и локальными файлами: чтение, проверка оформления, обработка через ИИ-пайплайн.
 - Локальный санитайзер ПДн с обязательным маскированием до облака и восстановлением после ответа.
-- Быстрое подключение российских облачных провайдеров и единых OpenAI-совместимых LLM-шлюзов (включая GPTunneL и Cloud.ru Foundation Models), свободный выбор провайдера и собственного ключа.
+- Быстрое подключение российских облачных провайдеров и единых OpenAI-совместимых LLM-шлюзов, свободный выбор провайдера и собственного ключа.
 - Модульные навыки, аудит без ПДн и интеграция с OpenCode.
 
 ### Этап 2. Рабочее пространство и автоматизация
@@ -78,7 +78,7 @@ runtime/python/  — изолированный embeddable Python + pip + баз
                    ▼
 core/  — открытое ядро платформы Ладограф (Open Core, MIT)
  ├─ app.py                       проверка окружения + CLI demo-run
- ├─ llm/client.py                OpenAI-compatible / YandexGPT REST / GigaChat REST / mock
+ ├─ llm/client.py                единый клиент LLM-провайдеров и локальный mock
  ├─ sanitizer/pii_masker.py      локальное обратимое обезличивание ПДн
  ├─ pipeline/secure_runner.py    навык → маскирование → LLM → восстановление → аудит
  └─ skills_manager/sync.py       offline-first синхронизация навыков
@@ -121,53 +121,9 @@ skills/free | pro | custom   workspace/audit.log (без ПДн и текста 
 
 Первый бесплатный навык — `skills/free/docx-template-checker/SKILL.md`: проверка оформления `.docx` по базовым требованиям ГОСТ Р 7.0.97-2025 (поля, шрифт, интервалы, отступы, выравнивание, нумерация).
 
-### 4. Единый слой российских LLM API
+### 4. Свободный выбор ИИ-провайдера
 
-`core/llm/client.py` реализован только на стандартной библиотеке Python (без тяжёлых SDK). Конфигурация берётся из `config/providers.json`, а если его нет — из `config/providers.example.json`.
-
-| Провайдер | Протокол | Адрес | Секреты и параметры |
-|---|---|---|---|
-| **Beget ИИ-Шлюз** | `openai_compatible` | `https://api-llm.beget.com/v1` | `BEGET_API_KEY` |
-| **ProxyAPI** | `openai_compatible` | `https://api.proxyapi.ru/v1` | `PROXYAPI_API_KEY` |
-| **VseGPT** | `openai_compatible` | `https://api.vsegpt.ru/v1` | `VSEGPT_API_KEY` |
-| **GPTunneL** | `openai_compatible` | `https://gptunnel.ru` (чат: `/v1/chat/completions`) | `GPTUNNEL_API_KEY`; поддерживает streaming и tool calling |
-| **Cloud.ru Foundation Models** | `openai_compatible` | `https://foundation-models.api.cloud.ru/v1` | `CLOUDRU_API_KEY` |
-| **YandexGPT** | `yandexgpt_rest` — прямой REST | `https://llm.api.cloud.yandex.net/foundationModels/v1/completion` | `YANDEXGPT_FOLDER_ID`, `YANDEX_IAM_TOKEN` или `YANDEXGPT_API_KEY` |
-| **GigaChat** | `gigachat_rest` — OAuth + REST | `https://api.giga.chat/v1`, OAuth: `https://ngw.devices.sberbank.ru:9443/api/v2/oauth` | `GIGACHAT_AUTH_KEY`, `GIGACHAT_SCOPE`, `GIGACHAT_CA_BUNDLE` |
-| **mock** | локальный | без сети | не требует ключей и конфигурации |
-
-Особенности клиента:
-
-- **OpenAI-compatible**: настраиваемые `base_url`, `api_key_env` (или явное поле `api_key` в локальном `providers.json`), `chat_completions_path` (нестандартный путь, например `/v1/chat/completions`), `auth_scheme` (`Bearer` по умолчанию или `raw` — ключ без префикса, как у GPTunneL), `default_model`, `extra_headers` с подстановкой `${ENV_VAR}`. Запрос по умолчанию идёт на `{base_url}/chat/completions`.
-- **GPTunneL**: базовый URL `https://gptunnel.ru`, путь чата `/v1/chat/completions`, ключ `GPTUNNEL_API_KEY`; в шаблоне отмечены возможности `streaming` и `tool_calling`.
-- **Cloud.ru Foundation Models**: OpenAI-совместимый endpoint `https://foundation-models.api.cloud.ru/v1`, ключ `CLOUDRU_API_KEY`; примеры моделей — `ai-sage/GigaChat3-10B-A1.8B`, `GigaChat/GigaChat-3-Pro`.
-- **`onboarding_url`**: необязательное поле у каждого облачного провайдера — официальная ссылка на регистрацию или получение ключа в кабинете. Помогает интерфейсу быстро довести пользователя до подключения выбранного сервиса.
-- **YandexGPT**: прямой REST-запрос с `modelUri = gpt://<folder_id>/<model>`, `x-folder-id` и `Authorization: Bearer <токен>`. Режим `auth.mode`:
-  - `auto` — использовать IAM-токен, если он задан, иначе API-ключ;
-  - `iam_token` — только `YANDEX_IAM_TOKEN`;
-  - `api_key` — только `YANDEXGPT_API_KEY`.
-- **GigaChat**: получает `access_token` по Authorization Key (заголовки `Authorization`, `RqUID`, тело `scope=...`), кэширует токен в памяти до истечения срока (с запасом) и переиспользует его между запросами. При HTTP 401 токен сбрасывается и запрашивается один раз заново. Схема (`auth_scheme`, по умолчанию `Basic`) настраивается; ключ с готовым префиксом `Basic ...` или `Bearer ...` передаётся как есть.
-- **TLS-сертификаты Минцифры для GigaChat**: блок `tls` в конфиге провайдера:
-  - `verify: true` — проверять TLS (по умолчанию, системные корни);
-  - `ca_bundle_env: "GIGACHAT_CA_BUNDLE"` или `ca_bundle: "C:\\certs\\minsifry-ca.pem"` — использовать PEM-файл с корневыми сертификатами Минцифры (при необходимости вместе с системными) для OAuth и API-запросов;
-  - `verify: false` — отключить проверку сертификата (только для отладки или доверенного контура, снижает безопасность).
-- **mock**: возвращает детерминированный ответ с полученным обезличенным контекстом, не обращается к сети и не требует ключей. Используется для тестов и `demo-run`.
-- Ключи не выводятся в сообщениях об ошибках. Источники секретов: переменные окружения процесса → `.env` → `config/secrets.json` → явное поле в локальном `config/providers.json`.
-
-Пример использования:
-
-```python
-from core.llm.client import LLMClient
-
-client = LLMClient(provider="beget")  # или "gigachat", "yandexgpt", "proxyapi", "vsegpt", "gptunnel", "cloudru", "mock"
-response = client.complete([
-    {"role": "system", "content": "Ты помощник делопроизводителя."},
-    {"role": "user", "content": "Проверь обезличенный текст."},
-])
-print(response.text)
-```
-
-Идентификаторы моделей в `config/providers.example.json` — примеры. Проверяйте актуальные названия и условия доступа в кабинете провайдера. Секреты в `config/providers.json` записывать не рекомендуется.
+Ладограф не привязывает пользователя к одному поставщику: подключить можно ведущие российские облачные модели и единые API-шлюзы, используя собственный ключ. Подробная настройка подключения к облачным провайдерам и API-шлюзам описана в [docs/providers.md](docs/providers.md).
 
 ### 5. Встроенный локальный санитайзер ПДн
 
@@ -212,7 +168,7 @@ result = run_secure_task(
     skill="docx-template-checker",
     user_text="Проверь оформление документа.",
     document_path="workspace/incoming/prikaz.docx",
-    provider="beget",  # или "mock" для локального теста
+    provider="mock",  # или имя выбранного провайдера из docs/providers.md
 )
 # result.masked_context / result.masked_response — без ПДн;
 # result.restored_response — итог с восстановленными ПДн (хранить локально).
@@ -245,6 +201,8 @@ platform-core/
 ├─ opencode.json
 ├─ config/
 │  └─ providers.example.json
+├─ docs/
+│  └─ providers.md
 ├─ core/
 │  ├─ __init__.py
 │  ├─ app.py
@@ -313,7 +271,7 @@ platform-core/
    copy config\providers.example.json config\providers.json
    ```
 
-   Создайте в корне `.env` (не коммитится) с нужными ключами и настройками синхронизации. Для запуска только локальных проверок и `mock` ключи не обязательны.
+   Создайте в корне `.env` (не коммитится) с нужными ключами и настройками синхронизации. Ключи и инструкция по подключению LLM-провайдеров — в [docs/providers.md](docs/providers.md). Для запуска только локальных проверок и `mock` ключи не обязательны.
 
 5. **Обновить навыки** (явный выход в сеть):
 
@@ -340,31 +298,12 @@ PLATFORM_SKILLS_PRIVATE_REPO=ladograf/skills-pro
 PLATFORM_SKILLS_PRIVATE_REF=main
 # Индивидуальный токен только для приватного репозитория
 PLATFORM_SKILLS_TOKEN=
-
-# --- OpenAI-compatible шлюзы ---
-BEGET_API_KEY=
-PROXYAPI_API_KEY=
-VSEGPT_API_KEY=
-GPTUNNEL_API_KEY=
-CLOUDRU_API_KEY=
-
-# --- YandexGPT (прямой REST) ---
-YANDEXGPT_FOLDER_ID=
-YANDEXGPT_API_KEY=
-# IAM-токен имеет приоритет над API-ключом при auth.mode=auto
-YANDEX_IAM_TOKEN=
-
-# --- GigaChat (OAuth + REST) ---
-GIGACHAT_AUTH_KEY=
-GIGACHAT_SCOPE=GIGACHAT_API_PERS
-# Путь к PEM-файлу с корневыми сертификатами Минцифры (необязательно)
-GIGACHAT_CA_BUNDLE=
 ```
 
 - Переменные окружения процесса имеют приоритет над значениями из `.env`; `config/secrets.json` (JSON-объект `{"ENV_NAME": "value"}`) используется как локальный fallback и игнорируется Git.
 - Официальные репозитории организации `ladograf` используются по умолчанию; при необходимости их можно переопределить в `.env`.
 - Для приватного архива с шаблоном URL можно использовать `{ref}`, например `https://git.example.ru/skills/archive/{ref}.tar.gz`.
-- Ссылки `onboarding_url` в `config/providers.example.json` ведут на официальные страницы провайдеров, где можно зарегистрироваться и получить собственный API-ключ.
+- Ключи и остальные переменные окружения для LLM-провайдеров описаны в [docs/providers.md](docs/providers.md).
 
 ## Проверка
 
