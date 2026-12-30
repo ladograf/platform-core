@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "description": "Шаблон подключения LLM-провайдеров для platform-core. Реальные ключи храните только в .env или config/secrets.json.",
+  "description": "Шаблон подключения LLM-провайдеров для Ладограф (Ladograf, https://ladograf.ru). Официальные репозитории: https://github.com/ladograf/platform-core и https://github.com/ladograf/skills-pro. Реальные ключи храните только в .env или config/secrets.json.",
   "default_provider": "beget",
   "request_timeout_seconds": 120,
   "privacy": {

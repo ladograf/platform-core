@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Offline-first синхронизация модульных навыков platform-core.
+"""Offline-first синхронизация модульных навыков Ладограф (platform-core).
 
 Что делает скрипт
 -----------------
-* Публичные бесплатные навыки (``skills-free``) загружает из открытого
-  репозитория проекта и устанавливает в ``skills/free/``.
-* Приватные навыки (``skills-pro`` и ``org-custom``) загружает из приватного
-  репозитория по индивидуальному токену из ``.env`` и устанавливает в
-  ``skills/pro/`` и ``skills/custom/``.
+* Публичные бесплатные навыки (``skills-free``) загружает из официального
+  открытого репозитория https://github.com/ladograf/platform-core и
+  устанавливает в ``skills/free/``.
+* Приватные навыки (``skills-pro`` и ``org-custom``) загружает из официального
+  приватного репозитория https://github.com/ladograf/skills-pro по
+  индивидуальному токену из ``.env`` и устанавливает в ``skills/pro/`` и
+  ``skills/custom/``.
 * Работает без Git и сторонних библиотек: скачивает tar.gz-архив по HTTPS и
   безопасно распаковывает только обычные файлы и каталоги.
 * Обновляет каждый каталог атомарно: при ошибке ранее установленные навыки
@@ -22,9 +24,9 @@
 
 Переменные ``.env`` (реальные значения в репозиторий не коммитить)::
 
-    PLATFORM_SKILLS_PUBLIC_REPO=DimaNikolaevi4/platform-core
+    PLATFORM_SKILLS_PUBLIC_REPO=ladograf/platform-core
     PLATFORM_SKILLS_PUBLIC_REF=main
-    PLATFORM_SKILLS_PRIVATE_REPO=
+    PLATFORM_SKILLS_PRIVATE_REPO=ladograf/skills-pro
     PLATFORM_SKILLS_PRIVATE_REF=main
     PLATFORM_SKILLS_TOKEN=
 
@@ -52,7 +54,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = PROJECT_ROOT / "skills"
 ENV_FILE = PROJECT_ROOT / ".env"
 
-DEFAULT_PUBLIC_REPO = "DimaNikolaevi4/platform-core"
+DEFAULT_PUBLIC_REPO = "ladograf/platform-core"
+DEFAULT_PRIVATE_REPO = "ladograf/skills-pro"
 DEFAULT_PUBLIC_REF = "main"
 DEFAULT_PRIVATE_REF = "main"
 DEFAULT_TIMEOUT = 20.0
@@ -152,7 +155,7 @@ def read_settings(env_path: Path = ENV_FILE) -> Settings:
     return Settings(
         public_repo=pick(ENV_PUBLIC_REPO, DEFAULT_PUBLIC_REPO) or DEFAULT_PUBLIC_REPO,
         public_ref=pick(ENV_PUBLIC_REF, DEFAULT_PUBLIC_REF) or DEFAULT_PUBLIC_REF,
-        private_repo=pick(ENV_PRIVATE_REPO, ""),
+        private_repo=pick(ENV_PRIVATE_REPO, DEFAULT_PRIVATE_REPO) or DEFAULT_PRIVATE_REPO,
         private_ref=pick(ENV_PRIVATE_REF, DEFAULT_PRIVATE_REF) or DEFAULT_PRIVATE_REF,
         private_token=pick(ENV_TOKEN, ""),
     )
@@ -517,7 +520,7 @@ def print_local_skills(skills_dir: Path = SKILLS_DIR) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Offline-first обновление навыков platform-core. "
+            "Offline-first обновление навыков Ладограф (platform-core). "
             "Без флага --offline скрипт явно обращается к сети; "
             "при недоступности сети уже установленные навыки сохраняются."
         )
